@@ -24,6 +24,18 @@ const sorted = computed(() => duplicated.value.map((packages) => {
   return packages.sort((a, b) => compareSemver(a.version, b.version))
 }))
 
+// Only show the dedupe hint for a package manager that actually has a
+// `dedupe` command. `npm-registry` is the instant-mode backend (not a CLI),
+// bun has no dedupe yet (https://github.com/oven-sh/bun/issues/1343), and
+// other detected managers (e.g. Yarn 1, Deno) don't provide one either.
+const DEDUPE_MANAGERS = new Set(['npm', 'pnpm'])
+const dedupeCommand = computed(() => {
+  const packageManager = rawPayload.value?.packageManager
+  if (!packageManager || !DEDUPE_MANAGERS.has(packageManager))
+    return null
+  return `${packageManager} dedupe`
+})
+
 function showGraph(pkgs: PackageNode[]) {
   filters.state.focus = null
   filters.state.why = pkgs.map(pkg => pkg.spec)
@@ -40,9 +52,8 @@ function showGraph(pkgs: PackageNode[]) {
       Multi-Versions Packages
       <DisplayNumberBadge :value="sorted.length" />
     </UiSubTitle>
-    <!-- Bun does not provide a `bun dedupe` command yet: https://github.com/oven-sh/bun/issues/1343 -->
     <div
-      v-if="rawPayload?.packageManager !== 'bun'"
+      v-if="dedupeCommand"
       badge-color-primary
       flex="~ gap-2 items-center"
       rounded-lg p2 my2 px3
@@ -50,7 +61,7 @@ function showGraph(pkgs: PackageNode[]) {
       <div i-ph-lightbulb-duotone flex-none />
       <span>
         Run
-        <code color-active bg-primary:10 rounded px1 py0.5>{{ rawPayload?.packageManager }} dedupe</code>
+        <code color-active bg-primary:10 rounded px1 py0.5>{{ dedupeCommand }}</code>
         to de-duplicate packages that satisfies with the ranges
       </span>
     </div>
